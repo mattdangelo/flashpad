@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Flashpad</string>
     <string name="sos">SOS</string>
+    <string name="no_flashlight">This device doesn\'t have a flashlight</string>
 </resources>

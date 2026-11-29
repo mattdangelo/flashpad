@@ -37,6 +37,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    testOptions {
+        // Let unit tests use Android framework classes (e.g. Log, CameraManager.TorchCallback) without them throwing
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildFeatures {
         compose = true
     }

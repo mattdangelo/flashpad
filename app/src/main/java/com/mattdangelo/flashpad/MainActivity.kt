@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +63,7 @@ private val SOS_PATTERN = listOf(
 ).map { it * SOS_UNIT }
 
 class MainActivity : ComponentActivity() {
-    private val flashlightManager by lazy { FlashlightManager.getInstance(application) }
+    private val flashlightManager by lazy { FlashlightManager.getInstance(this) }
 
     // Brightness requested by the pad, 0 while it isn't being pressed
     private var padBrightness by mutableFloatStateOf(0F)
@@ -87,12 +88,16 @@ class MainActivity : ComponentActivity() {
             FlashpadTheme {
                 // A surface container using the 'background' color from the theme
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    FlashPad(
-                        brightness = flashlightBrightness,
-                        sosActive = sosActive,
-                        onPadBrightnessChange = ::updatePadBrightness,
-                        onSosToggle = ::toggleSos
-                    )
+                    if (flashlightManager.hasFlashlight) {
+                        FlashPad(
+                            brightness = flashlightBrightness,
+                            sosActive = sosActive,
+                            onPadBrightnessChange = ::updatePadBrightness,
+                            onSosToggle = ::toggleSos
+                        )
+                    } else {
+                        NoFlashlight()
+                    }
                 }
             }
         }
@@ -138,6 +143,17 @@ class MainActivity : ComponentActivity() {
         sosFlashOn = false
         // Hand the flashlight back to the pad
         updateFlashlight()
+    }
+}
+
+@Composable
+private fun NoFlashlight() {
+    Box(modifier = Modifier.fillMaxSize().padding(PAD_MARGIN), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.no_flashlight),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
