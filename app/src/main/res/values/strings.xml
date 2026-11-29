@@ -2,4 +2,5 @@
     <string name="app_name">Flashpad</string>
     <string name="sos">SOS</string>
     <string name="no_flashlight">This device doesn\'t have a flashlight</string>
+    <string name="pad_description">Flashlight pad. Press and hold to turn the flashlight on, higher up is brighter.</string>
 </resources>
