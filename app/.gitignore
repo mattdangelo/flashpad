@@ -1,1 +1,3 @@
 /build
+# Release build output (APK/AAB metadata and baseline profiles)
+/release
