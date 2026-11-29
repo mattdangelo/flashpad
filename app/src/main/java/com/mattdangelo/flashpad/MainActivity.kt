@@ -155,7 +155,7 @@ private fun rememberPadShape(): Shape {
         val display = context.display
 
         fun cornerRadius(position: Int): Dp {
-            val displayRadius = with(density) { (display?.getRoundedCorner(position)?.radius ?: 0).toDp() }
+            val displayRadius = with(density) { (display.getRoundedCorner(position)?.radius ?: 0).toDp() }
             return (displayRadius - PAD_MARGIN).coerceAtLeast(PAD_MIN_CORNER_RADIUS)
         }
 
