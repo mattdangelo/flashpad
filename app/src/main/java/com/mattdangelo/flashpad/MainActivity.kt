@@ -5,26 +5,23 @@ import android.view.RoundedCorner
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,46 +31,26 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mattdangelo.flashpad.ui.theme.FlashpadTheme
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-// Morse code SOS timings in milliseconds, alternating flash on / flash off
-private const val SOS_UNIT = 200L
-private val SOS_PATTERN = listOf(
-    // S
-    1, 1, 1, 1, 1, 3,
-    // O
-    3, 1, 3, 1, 3, 3,
-    // S, followed by the gap before the pattern repeats
-    1, 1, 1, 1, 1, 7
-).map { it * SOS_UNIT }
 
 class MainActivity : ComponentActivity() {
-    private val flashlightManager by lazy { FlashlightManager.getInstance(this) }
-
-    // Brightness requested by the pad, 0 while it isn't being pressed
-    private var padBrightness by mutableFloatStateOf(0F)
-    private var sosActive by mutableStateOf(false)
-    private var sosFlashOn by mutableStateOf(false)
-    private var sosJob: Job? = null
-
-    // SOS flashes take precedence over the pad
-    private val flashlightBrightness: Float
-        get() = if (sosFlashOn) flashlightManager.defaultFlashlightBrightness else padBrightness
+    private val viewModel: FlashpadViewModel by viewModels { FlashpadViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,14 +63,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             FlashpadTheme {
-                // A surface container using the 'background' color from the theme
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    if (flashlightManager.hasFlashlight) {
+                    if (viewModel.hasFlashlight) {
+                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                         FlashPad(
-                            brightness = flashlightBrightness,
-                            sosActive = sosActive,
-                            onPadBrightnessChange = ::updatePadBrightness,
-                            onSosToggle = ::toggleSos
+                            brightness = uiState.brightness,
+                            sosActive = uiState.sosActive,
+                            onPadBrightnessChange = viewModel::setPadBrightness,
+                            onSosToggle = viewModel::toggleSos
                         )
                     } else {
                         NoFlashlight()
@@ -105,44 +82,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        stopSos()
-        updatePadBrightness(0F)
-    }
-
-    private fun updateFlashlight() {
-        flashlightManager.setFlashlightBrightness(flashlightBrightness)
-    }
-
-    private fun updatePadBrightness(brightness: Float) {
-        padBrightness = brightness
-        updateFlashlight()
-    }
-
-    private fun toggleSos() {
-        if (sosActive) stopSos() else startSos()
-    }
-
-    private fun startSos() {
-        sosActive = true
-        sosJob = lifecycleScope.launch {
-            while (true) {
-                for ((index, duration) in SOS_PATTERN.withIndex()) {
-                    sosFlashOn = index % 2 == 0
-                    updateFlashlight()
-                    delay(duration)
-                }
-            }
-        }
-    }
-
-    private fun stopSos() {
-        if (!sosActive) return
-        sosJob?.cancel()
-        sosJob = null
-        sosActive = false
-        sosFlashOn = false
-        // Hand the flashlight back to the pad
-        updateFlashlight()
+        // Never leave the flashlight on while the app isn't in the foreground
+        viewModel.turnOff()
     }
 }
 
@@ -163,15 +104,16 @@ private val PAD_MIN_CORNER_RADIUS = 10.dp
 // Rounds the pad's corners to follow the display's rounded corners, inset by the pad margin
 @Composable
 private fun rememberPadShape(): Shape {
-    val context = LocalContext.current
+    val view = LocalView.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
 
-    return remember(context, density, configuration) {
-        val display = context.display
+    return remember(view, density, configuration) {
+        // The view isn't attached to a display in previews
+        val display = view.display
 
         fun cornerRadius(position: Int): Dp {
-            val displayRadius = with(density) { (display.getRoundedCorner(position)?.radius ?: 0).toDp() }
+            val displayRadius = with(density) { (display?.getRoundedCorner(position)?.radius ?: 0).toDp() }
             return (displayRadius - PAD_MARGIN).coerceAtLeast(PAD_MIN_CORNER_RADIUS)
         }
 
@@ -192,6 +134,7 @@ fun FlashPad(
     onSosToggle: () -> Unit
 ) {
     val currentOnPadBrightnessChange by rememberUpdatedState(onPadBrightnessChange)
+    val padDescription = stringResource(R.string.pad_description)
 
     Box(modifier = Modifier
         .fillMaxSize()
@@ -202,6 +145,7 @@ fun FlashPad(
         Box(modifier = Modifier
             .fillMaxSize()
             .background(lerp(Color.DarkGray, Color.LightGray, brightness))
+            .semantics { contentDescription = padDescription }
             .pointerInput(Unit) {
                 // The higher up the pad is pressed, the brighter the flashlight
                 fun brightnessAt(change: PointerInputChange) =
@@ -229,12 +173,23 @@ fun FlashPad(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                // A switch, so screen readers announce it as one along with whether it's on
+                .toggleable(
+                    value = sosActive,
+                    interactionSource = null,
                     indication = null,
-                    onClick = onSosToggle
+                    role = Role.Switch,
+                    onValueChange = { onSosToggle() }
                 )
                 .padding(start = 24.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
         )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun FlashPadPreview() {
+    FlashpadTheme {
+        FlashPad(brightness = 0.5F, sosActive = false, onPadBrightnessChange = {}, onSosToggle = {})
     }
 }
