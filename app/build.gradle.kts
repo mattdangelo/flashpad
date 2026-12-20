@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The app version, in semver form. Releases are tagged v<appVersion> (see "Releasing" in the README).
+val appVersion = "1.1.0"
+
+// Release signing key, supplied by the release workflow through environment variables.
+// Without them (e.g. local builds), release builds are left unsigned.
+val releaseKeystore = providers.environmentVariable("FLASHPAD_KEYSTORE_FILE").orNull
+
 android {
     namespace = "com.mattdangelo.flashpad"
     compileSdk {
@@ -16,14 +23,31 @@ android {
         // TODO: Lower this and have separate logic in the flashlight manager to include brightness control
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        // Derived from appVersion (1.2.3 -> 10203), so it always increases with the version.
+        versionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+            major * 10000 + minor * 100 + patch
+        }
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("FLASHPAD_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("FLASHPAD_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("FLASHPAD_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

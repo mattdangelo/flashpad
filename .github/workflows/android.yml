@@ -26,3 +26,15 @@ jobs:
       run: chmod +x gradlew
     - name: Build with Gradle
       run: ./gradlew build
+
+    # Exercise the release signing path (normally only run when a v* tag is pushed)
+    # with a throwaway key, so problems show up here rather than in a release.
+    - name: Check release signing with a throwaway key
+      run: |
+        export FLASHPAD_KEYSTORE_FILE="$RUNNER_TEMP/ci-throwaway.jks"
+        export FLASHPAD_KEYSTORE_PASSWORD=ci-throwaway FLASHPAD_KEY_ALIAS=ci FLASHPAD_KEY_PASSWORD=ci-throwaway
+        keytool -genkeypair -keystore "$FLASHPAD_KEYSTORE_FILE" -alias ci -keyalg RSA -keysize 2048 -validity 1 \
+          -storepass ci-throwaway -keypass ci-throwaway -dname "CN=CI throwaway" -noprompt
+        ./gradlew assembleRelease
+        apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+        "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "CN=CI throwaway"
