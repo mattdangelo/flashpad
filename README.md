@@ -25,11 +25,16 @@ Flashpad turns your phone's camera flash into a flashlight that you control with
 
 ## Installation
 
-Check out the [releases](https://github.com/mattdangelo/flashpad/releases) page for pre-built APKs.
+1. On your phone, open the [latest release](https://github.com/mattdangelo/flashpad/releases/latest) and download `flashpad-<version>.apk`.
+2. Open the downloaded file. Android will ask you to allow installs from your browser (or file manager) the first time; allow it, then tap **Install**.
+
+Every release from 1.2.0 on is signed with the same key, so newer versions install over older ones. To check a download, compare its SHA-256 with the `.sha256` file attached to the release.
+
+If you installed the old `v1.0.0-alpha` APK and a newer release won't install over it, uninstall the alpha first (it may have been signed with a different key).
 
 ## Building from source
 
-The app is written in Kotlin and uses Jetpack Compose for the user interface. It is built with Gradle using the included Gradle wrapper (Gradle 9.8.0), so you do not need to install Gradle yourself. It targets API 36.
+The app is written in Kotlin and uses Jetpack Compose for the user interface. It is built with Gradle using the included Gradle wrapper, so you do not need to install Gradle yourself. It targets API 36.
 
 1. Clone the repository:
 
@@ -50,6 +55,43 @@ The app is written in Kotlin and uses Jetpack Compose for the user interface. It
    ```
    ./gradlew testDebugUnitTest
    ```
+
+Local release builds (`./gradlew assembleRelease`) are unsigned unless you provide the signing key the same way the release workflow does (see below).
+
+## Releasing
+
+Releases are built and published by GitHub Actions (`.github/workflows/release.yml`) when a version tag is pushed.
+
+1. Bump `appVersion` in `app/build.gradle.kts` (e.g. `"1.2.0"`) in a pull request and merge it. `versionCode` is derived from it, so it always increases.
+2. Tag the merge commit and push the tag:
+
+   ```sh
+   git checkout master && git pull
+   git tag -a v1.2.0 -m "Flashpad 1.2.0"
+   git push origin v1.2.0
+   ```
+
+The workflow checks the tag matches `appVersion`, runs the tests, builds a release APK signed with the release key, verifies the signature, and publishes a GitHub Release with `flashpad-<version>.apk`, its `.sha256` checksum and auto-generated release notes. `v*` tags can't be moved or deleted once pushed, so if a release goes wrong, fix it and release the next patch version.
+
+### One-time setup: release signing key
+
+Android only installs signed APKs, and updates must be signed with the same key as the installed version. Create the key once:
+
+```sh
+keytool -genkeypair -v -keystore flashpad-release.jks -alias flashpad \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then add it to the repository as Actions secrets (Settings → Secrets and variables → Actions), or with the GitHub CLI:
+
+```sh
+base64 -w0 flashpad-release.jks | gh secret set FLASHPAD_KEYSTORE_BASE64
+gh secret set FLASHPAD_KEYSTORE_PASSWORD
+gh secret set FLASHPAD_KEY_ALIAS --body flashpad
+gh secret set FLASHPAD_KEY_PASSWORD
+```
+
+**Back up `flashpad-release.jks` and its passwords somewhere safe** (e.g. a password manager) and never commit them (`*.jks` is git-ignored). If the key is lost, future releases can't be installed as updates over existing installs.
 
 ## License
 
