@@ -82,13 +82,28 @@ keytool -genkeypair -v -keystore flashpad-release.jks -alias flashpad \
   -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then add it to the repository as Actions secrets (Settings → Secrets and variables → Actions), or with the GitHub CLI:
+(`keytool` ships with the JDK; if it isn't on your `PATH`, run it from the JDK's `bin` folder, e.g. `& "C:\Program Files\Java\jdk-21\bin\keytool.exe" ...` in PowerShell.) Create it outside the repository.
+
+Then add it to the repository as Actions secrets (Settings → Secrets and variables → Actions), or with the GitHub CLI. The two password commands prompt for the value:
 
 ```sh
 base64 -w0 flashpad-release.jks | gh secret set FLASHPAD_KEYSTORE_BASE64
 gh secret set FLASHPAD_KEYSTORE_PASSWORD
 gh secret set FLASHPAD_KEY_ALIAS --body flashpad
 gh secret set FLASHPAD_KEY_PASSWORD
+```
+
+In PowerShell, replace the first line with:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("flashpad-release.jks")) | gh secret set FLASHPAD_KEYSTORE_BASE64
+```
+
+Then do a dry run, which builds and signs with the real key but publishes nothing, and check it succeeds before tagging a release:
+
+```sh
+gh workflow run release.yml
+gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
 ```
 
 **Back up `flashpad-release.jks` and its passwords somewhere safe** (e.g. a password manager) and never commit them (`*.jks` is git-ignored). If the key is lost, future releases can't be installed as updates over existing installs.

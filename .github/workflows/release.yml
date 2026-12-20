@@ -3,9 +3,15 @@ name: Release
 # Push a tag like v1.2.0 (matching appVersion in app/build.gradle.kts) to build a
 # signed release APK and publish it as a GitHub Release with auto-generated notes.
 # Needs the signing secrets described in the README ("Releasing").
+#
+# Run it manually (Actions -> Release -> Run workflow, or
+# `gh workflow run release.yml`) for a dry run: it builds and signs with the real
+# key and verifies the signature, but creates no tag or release. Do this before
+# the first release, or after changing the signing secrets.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,7 +35,13 @@ jobs:
       - name: Check tag matches app version
         run: |
           version=$(sed -n 's/^val appVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)
-          if [ -z "$version" ] || [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ -z "$version" ]; then
+            echo "::error::Could not read appVersion from app/build.gradle.kts."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::notice::Dry run for $version: building and signing only, nothing will be published."
+          elif [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match appVersion ($version) in app/build.gradle.kts. Bump it first."
             exit 1
           fi
@@ -69,6 +81,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
