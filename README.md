@@ -28,9 +28,7 @@ Flashpad turns your phone's camera flash into a flashlight that you control with
 1. On your phone, open the [latest release](https://github.com/mattdangelo/flashpad/releases/latest) and download `flashpad-<version>.apk`.
 2. Open the downloaded file. Android will ask you to allow installs from your browser (or file manager) the first time; allow it, then tap **Install**.
 
-Every release from 1.2.0 on is signed with the same key, so newer versions install over older ones. To check a download, compare its SHA-256 with the `.sha256` file attached to the release.
-
-If you installed the old `v1.0.0-alpha` APK and a newer release won't install over it, uninstall the alpha first (it may have been signed with a different key).
+Every release is signed with the same key, so newer versions install over older ones. To check a download, compare its SHA-256 with the `.sha256` file attached to the release.
 
 ## Building from source
 
