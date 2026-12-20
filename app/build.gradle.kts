@@ -4,7 +4,7 @@ plugins {
 }
 
 // The app version, in semver form. Releases are tagged v<appVersion> (see "Releasing" in the README).
-val appVersion = "1.1.0"
+val appVersion = "1.2.0"
 
 // Release signing key, supplied by the release workflow through environment variables.
 // Without them (e.g. local builds), release builds are left unsigned.
