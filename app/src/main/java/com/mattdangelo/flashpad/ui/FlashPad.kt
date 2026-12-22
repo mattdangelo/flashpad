@@ -82,9 +82,11 @@ fun FlashPad(
         .padding(PAD_MARGIN)
         .clip(rememberPadShape())
     ) {
-        Box(modifier = Modifier
+        val padColor = lerp(Color.DarkGray, Color.LightGray, brightness)
+
+        Box(contentAlignment = Alignment.Center, modifier = Modifier
             .fillMaxSize()
-            .background(lerp(Color.DarkGray, Color.LightGray, brightness))
+            .background(padColor)
             .semantics { contentDescription = padDescription }
             .pointerInput(Unit) {
                 // The higher up the pad is pressed, the brighter the flashlight
@@ -105,7 +107,9 @@ fun FlashPad(
                     }
                 }
             }
-        )
+        ) {
+            SunIcon(brightness = brightness, padColor = padColor)
+        }
         Text(
             text = stringResource(R.string.sos),
             color = if (sosActive) Color.White else Color.LightGray,
