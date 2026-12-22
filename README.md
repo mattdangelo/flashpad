@@ -15,6 +15,7 @@ Flashpad turns your phone's camera flash into a flashlight that you control with
 ## Features
 
 - Adjustable brightness: drag up and down on the pad to change the torch brightness. The pad colour also gets lighter as the torch gets brighter.
+- Brightness indicator: the sun in the middle of the pad lights up one ray at a time as you drag higher, and its centre lights up at full brightness.
 - SOS mode: tap the small "SOS" button in the top-left corner of the pad to flash the Morse code SOS pattern at the device's default torch brightness. The pad lights up with each flash. You can still use the pad while SOS is running, but the SOS flashes take precedence. Tap "SOS" again to stop.
 - [Coming Soon] Custom Presets
 
