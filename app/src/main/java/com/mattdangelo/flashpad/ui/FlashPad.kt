@@ -79,7 +79,8 @@ fun FlashPad(
     Box(modifier = Modifier
         .fillMaxSize()
         .statusBarsPadding()
-        .padding(PAD_MARGIN)
+        // The status bar area already leaves a gap above the pad, so it needs no margin at the top
+        .padding(start = PAD_MARGIN, end = PAD_MARGIN, bottom = PAD_MARGIN)
         .clip(rememberPadShape())
     ) {
         val padColor = lerp(Color.DarkGray, Color.LightGray, brightness)
