@@ -8,9 +8,9 @@
 
   "packageRules": [
     {
-      "description": "Hold AGP at what IntelliJ's Android plugin supports (plugin 263.7307 knows AGP up to 9.3.x). Raise the cap when the plugin updates: check buildVersion in plugins/android/lib/studio-platform.jar!/com/android/version.properties.",
+      "description": "Hold AGP at what IntelliJ's Android plugin supports (plugin 263.9005 knows AGP up to 9.4.x). Raise the cap when the plugin updates: check buildVersion in plugins/android/lib/studio-platform.jar!/com/android/version.properties (an updated plugin is under the IDE's config folder, e.g. %APPDATA%/JetBrains/IntelliJIdea2026.3/plugins, not its install folder).",
       "matchDepNames": ["com.android.application"],
-      "allowedVersions": "<9.4"
+      "allowedVersions": "<9.5"
     }
   ]
 }
