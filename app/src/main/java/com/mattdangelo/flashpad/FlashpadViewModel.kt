@@ -1,5 +1,6 @@
 package com.mattdangelo.flashpad
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -24,36 +25,106 @@ internal val SOS_PATTERN = listOf(
     1, 1, 1, 1, 1, 7
 ).map { it * SOS_UNIT }
 
+// As many recorded presets as fit in the hotbar next to SOS on a narrow phone
+const val MAX_PRESETS = 4
+
+// Recording stops (and saves) on its own after this long, in case the user forgets it's running
+internal const val MAX_RECORDING_MS = 60_000L
+
+// A preset in the hotbar: the built-in SOS, or one the user recorded
+sealed interface PresetSlot {
+    data object Sos : PresetSlot
+    data class Recorded(val index: Int) : PresetSlot
+}
+
 data class FlashpadUiState(
     // The brightness the flashlight is set to, from 0 (off) to 1 (maximum)
     val brightness: Float = 0F,
-    val sosActive: Boolean = false
-)
+    val presets: List<Preset> = emptyList(),
+    val playing: PresetSlot? = null,
+    val recording: Boolean = false
+) {
+    val canRecord: Boolean
+        get() = presets.size < MAX_PRESETS
+}
 
-class FlashpadViewModel(private val flashlightManager: FlashlightManager) : ViewModel() {
+class FlashpadViewModel(
+    private val flashlightManager: FlashlightManager,
+    private val presetStore: PresetStore,
+    // Timestamps for recordings, in milliseconds
+    private val clock: () -> Long = SystemClock::uptimeMillis
+) : ViewModel() {
     private val _uiState = MutableStateFlow(FlashpadUiState())
     val uiState: StateFlow<FlashpadUiState> = _uiState.asStateFlow()
 
     val hasFlashlight: Boolean
         get() = flashlightManager.hasFlashlight
 
+    // SOS flashes at the device's default brightness, like the system flashlight
+    private val sosPreset = Preset(SOS_PATTERN.mapIndexed { index, duration ->
+        FlashStep(if (index % 2 == 0) flashlightManager.defaultFlashlightBrightness else 0F, duration)
+    })
+
     // Brightness requested by the pad, 0 while it isn't being pressed
     private var padBrightness = 0F
-    private var sosFlashOn = false
-    private var sosJob: Job? = null
+
+    // Brightness of the playing preset's current step, 0 while nothing is playing
+    private var playbackBrightness = 0F
+    private var playbackJob: Job? = null
+    private var playing: PresetSlot? = null
+
+    private var recorder: PatternRecorder? = null
+    private var recordingTimeoutJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            presetStore.presets.collect { presets -> _uiState.update { it.copy(presets = presets) } }
+        }
+    }
 
     fun setPadBrightness(brightness: Float) {
         padBrightness = brightness
+        recorder?.onBrightnessChange(brightness, clock())
         updateFlashlight()
     }
 
-    fun toggleSos() {
-        if (sosJob != null) stopSos() else startSos()
+    // Plays a preset on a loop, or stops it if it's already playing. Only one preset plays at a time.
+    fun togglePreset(slot: PresetSlot) {
+        if (slot == playing) {
+            stopPlayback()
+            return
+        }
+        val preset = when (slot) {
+            PresetSlot.Sos -> sosPreset
+            is PresetSlot.Recorded -> _uiState.value.presets.getOrNull(slot.index) ?: return
+        }
+        // SOS has to work straight away, so playing anything abandons a recording rather than waiting on it
+        cancelRecording()
+        stopPlayback()
+        play(slot, preset)
+    }
+
+    fun toggleRecording() {
+        if (recorder != null) stopRecording() else startRecording()
+    }
+
+    fun deletePreset(index: Int) {
+        val current = playing
+        if (current is PresetSlot.Recorded) {
+            when {
+                current.index == index -> stopPlayback()
+                // The presets after the deleted one move down a place
+                current.index > index -> playing = PresetSlot.Recorded(current.index - 1)
+            }
+        }
+        updateFlashlight()
+        viewModelScope.launch { presetStore.delete(index) }
     }
 
     // Turns the flashlight off, e.g. when the app goes into the background
     fun turnOff() {
-        stopSos()
+        stopPlayback()
+        cancelRecording()
         setPadBrightness(0F)
     }
 
@@ -61,39 +132,70 @@ class FlashpadViewModel(private val flashlightManager: FlashlightManager) : View
         turnOff()
     }
 
-    private fun startSos() {
-        sosJob = viewModelScope.launch {
+    private fun play(slot: PresetSlot, preset: Preset) {
+        playing = slot
+        playbackJob = viewModelScope.launch {
             while (true) {
-                for ((index, duration) in SOS_PATTERN.withIndex()) {
-                    sosFlashOn = index % 2 == 0
+                for (step in preset.steps) {
+                    playbackBrightness = step.brightness
                     updateFlashlight()
-                    delay(duration)
+                    delay(step.durationMs)
                 }
             }
         }
         updateFlashlight()
     }
 
-    private fun stopSos() {
-        val job = sosJob ?: return
+    private fun stopPlayback() {
+        val job = playbackJob ?: return
         job.cancel()
-        sosJob = null
-        sosFlashOn = false
+        playbackJob = null
+        playing = null
+        playbackBrightness = 0F
         // Hand the flashlight back to the pad
         updateFlashlight()
     }
 
+    private fun startRecording() {
+        if (!_uiState.value.canRecord) return
+        stopPlayback()
+        recorder = PatternRecorder().apply { onBrightnessChange(padBrightness, clock()) }
+        recordingTimeoutJob = viewModelScope.launch {
+            delay(MAX_RECORDING_MS)
+            stopRecording()
+        }
+        updateFlashlight()
+    }
+
+    private fun stopRecording() {
+        val preset = recorder?.finish(clock())
+        endRecording()
+        if (preset != null) viewModelScope.launch { presetStore.add(preset) }
+    }
+
+    private fun cancelRecording() {
+        if (recorder != null) endRecording()
+    }
+
+    private fun endRecording() {
+        recorder = null
+        recordingTimeoutJob?.cancel()
+        recordingTimeoutJob = null
+        updateFlashlight()
+    }
+
     private fun updateFlashlight() {
-        // SOS flashes take precedence over the pad
-        val brightness = if (sosFlashOn) flashlightManager.defaultFlashlightBrightness else padBrightness
+        // A playing preset's flashes take precedence over the pad, which shows through the gaps between them
+        val brightness = if (playbackBrightness > 0F) playbackBrightness else padBrightness
         flashlightManager.setFlashlightBrightness(brightness)
-        _uiState.update { it.copy(brightness = brightness, sosActive = sosJob != null) }
+        _uiState.update { it.copy(brightness = brightness, playing = playing, recording = recorder != null) }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                FlashpadViewModel(FlashlightManager.getInstance(checkNotNull(this[APPLICATION_KEY])))
+                val application = checkNotNull(this[APPLICATION_KEY])
+                FlashpadViewModel(FlashlightManager.getInstance(application), PresetRepository.create(application))
             }
         }
     }

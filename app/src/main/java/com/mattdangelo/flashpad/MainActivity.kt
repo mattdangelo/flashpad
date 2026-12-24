@@ -37,9 +37,14 @@ class MainActivity : ComponentActivity() {
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                         FlashPad(
                             brightness = uiState.brightness,
-                            sosActive = uiState.sosActive,
+                            presetCount = uiState.presets.size,
+                            playing = uiState.playing,
+                            recording = uiState.recording,
+                            canRecord = uiState.canRecord,
                             onPadBrightnessChange = viewModel::setPadBrightness,
-                            onSosToggle = viewModel::toggleSos
+                            onPresetToggle = viewModel::togglePreset,
+                            onPresetDelete = viewModel::deletePreset,
+                            onRecordToggle = viewModel::toggleRecording
                         )
                     } else {
                         NoFlashlight()
