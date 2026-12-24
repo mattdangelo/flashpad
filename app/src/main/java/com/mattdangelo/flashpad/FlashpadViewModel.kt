@@ -25,6 +25,10 @@ internal val SOS_PATTERN = listOf(
     1, 1, 1, 1, 1, 7
 ).map { it * SOS_UNIT }
 
+// Each SOS flash fades in and out over a few short steps, taken from the start of each step of the pattern
+internal const val SOS_RAMP_STEPS = 4
+internal const val SOS_RAMP_STEP_DURATION = 10L
+
 // As many recorded presets as fit in the hotbar next to SOS on a narrow phone
 const val MAX_PRESETS = 4
 
@@ -134,12 +138,20 @@ class FlashpadViewModel(
 
     private fun play(slot: PresetSlot, preset: Preset) {
         playing = slot
+        // Only SOS fades: recorded presets play back the presses just as the user made them
+        val rampSteps = if (slot == PresetSlot.Sos) SOS_RAMP_STEPS else 0
         playbackJob = viewModelScope.launch {
             while (true) {
                 for (step in preset.steps) {
+                    val start = playbackBrightness
+                    for (i in 1..rampSteps) {
+                        playbackBrightness = start + (step.brightness - start) * i / rampSteps
+                        updateFlashlight()
+                        delay(SOS_RAMP_STEP_DURATION)
+                    }
                     playbackBrightness = step.brightness
                     updateFlashlight()
-                    delay(step.durationMs)
+                    delay(step.durationMs - rampSteps * SOS_RAMP_STEP_DURATION)
                 }
             }
         }
