@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                         FlashPad(
                             brightness = uiState.brightness,
+                            targetBrightness = uiState.targetBrightness,
                             presetCount = uiState.presets.size,
                             playing = uiState.playing,
                             recording = uiState.recording,

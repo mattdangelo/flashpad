@@ -72,6 +72,7 @@ class FlashpadViewModelTest {
 
         verify(flashlightManager).setFlashlightBrightness(0.7F)
         assertEquals(0.7F, viewModel.uiState.value.brightness)
+        assertEquals(0.7F, viewModel.uiState.value.targetBrightness)
     }
 
     @Test
@@ -103,12 +104,15 @@ class FlashpadViewModelTest {
         val fadingIn = viewModel.uiState.value.brightness
         assertTrue(fadingIn > 0F && fadingIn < 0.4F)
         verify(flashlightManager).setFlashlightBrightness(fadingIn)
+        // while the target is already the full flash
+        assertEquals(0.4F, viewModel.uiState.value.targetBrightness)
 
         // The fade out starts when the first flash's time is up
         advanceTimeBy(SOS_PATTERN[0])
         runCurrent()
         val fadingOut = viewModel.uiState.value.brightness
         assertTrue(fadingOut > 0F && fadingOut < 0.4F)
+        assertEquals(0F, viewModel.uiState.value.targetBrightness)
 
         advanceTimeBy(rampDuration)
         assertEquals(0F, viewModel.uiState.value.brightness)

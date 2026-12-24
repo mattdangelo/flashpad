@@ -73,6 +73,8 @@ private fun rememberPadCorners(): PadCorners {
 @Composable
 fun FlashPad(
     brightness: Float,
+    // Lights the sun's rays, so they show a whole SOS flash at once rather than one at a time as it fades in
+    targetBrightness: Float,
     presetCount: Int,
     playing: PresetSlot?,
     recording: Boolean,
@@ -120,7 +122,7 @@ fun FlashPad(
                 }
             }
         ) {
-            SunIcon(brightness = brightness, padColor = padColor)
+            SunIcon(brightness = targetBrightness, padColor = padColor)
         }
         Hotbar(
             presetCount = presetCount,
@@ -144,6 +146,7 @@ private fun FlashPadPreview() {
     FlashpadTheme {
         FlashPad(
             brightness = 0.5F,
+            targetBrightness = 0.5F,
             presetCount = 2,
             playing = null,
             recording = false,
