@@ -75,7 +75,7 @@ class FlashpadViewModelTest {
 
     @Test
     fun `SOS flashes at the default brightness and hands back to the pad when stopped`() = runViewModelTest {
-        viewModel.setPadBrightness(0.7F)
+        viewModel.setPadBrightness(0.2F)
         viewModel.togglePreset(PresetSlot.Sos)
         runCurrent()
         assertEquals(PresetSlot.Sos, viewModel.uiState.value.playing)
@@ -83,11 +83,29 @@ class FlashpadViewModelTest {
 
         // First flash ends, then the gap before the next one
         advanceTimeBy(SOS_PATTERN[0] + 1)
-        assertEquals(0.7F, viewModel.uiState.value.brightness)
+        assertEquals(0.2F, viewModel.uiState.value.brightness)
 
         viewModel.togglePreset(PresetSlot.Sos)
         assertNull(viewModel.uiState.value.playing)
+        assertEquals(0.2F, viewModel.uiState.value.brightness)
+    }
+
+    @Test
+    fun `pressing the pad while a preset plays can only make the flashlight brighter`() = runViewModelTest {
+        presetStore.presets.value = listOf(Preset(listOf(FlashStep(0.05F, 300), FlashStep(0F, 500))))
+        runCurrent()
+        viewModel.togglePreset(PresetSlot.Recorded(0))
+        runCurrent()
+        assertEquals(0.05F, viewModel.uiState.value.brightness)
+
+        // A dim step doesn't override a brighter press
+        viewModel.setPadBrightness(0.7F)
+        verify(flashlightManager).setFlashlightBrightness(0.7F)
         assertEquals(0.7F, viewModel.uiState.value.brightness)
+
+        // Releasing the pad goes back to the preset
+        viewModel.setPadBrightness(0F)
+        assertEquals(0.05F, viewModel.uiState.value.brightness)
     }
 
     @Test

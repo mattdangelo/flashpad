@@ -185,8 +185,9 @@ class FlashpadViewModel(
     }
 
     private fun updateFlashlight() {
-        // A playing preset's flashes take precedence over the pad, which shows through the gaps between them
-        val brightness = if (playbackBrightness > 0F) playbackBrightness else padBrightness
+        // The brighter of the playing preset and the pad, so pressing the pad can only add light while a preset
+        // plays: it shows through the gaps, and a dim step of a preset never overrides a brighter press
+        val brightness = maxOf(playbackBrightness, padBrightness)
         flashlightManager.setFlashlightBrightness(brightness)
         _uiState.update { it.copy(brightness = brightness, playing = playing, recording = recorder != null) }
     }
