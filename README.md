@@ -6,7 +6,7 @@ A simple, minimal flashlight app written in Kotlin
 [![GitHub issues open](https://img.shields.io/github/issues/mattdangelo/flashpad.svg?maxAge=2592000)]()
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/w/mattdangelo/flashpad)
 
-![demo](./repo/demo.gif)
+![Dragging up and down on the pad to change the brightness, turning SOS on and off, then recording a preset, playing it back and deleting it](./repo/demo.gif)
 
 ## About
 
