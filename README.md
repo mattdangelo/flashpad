@@ -16,7 +16,7 @@ Flashpad turns your phone's camera flash into a flashlight you control with one 
 
 - Adjustable brightness: drag up and down on the pad to change the torch brightness. The pad colour also gets lighter as the torch gets brighter.
 - Brightness indicator: the sun in the middle of the pad lights up one ray at a time as you drag higher, and its centre lights up at full brightness.
-- SOS mode: tap the small "SOS" button in the top-left corner of the pad to flash the Morse code SOS pattern at the device's default torch brightness. The pad lights up with each flash. You can still use the pad while SOS is running, but the SOS flashes take precedence. Tap "SOS" again to stop.
+- SOS mode: tap the small "SOS" button in the top-left corner of the pad to flash the Morse code SOS pattern at the device's default torch brightness. The pad lights up with each flash. You can still use the pad while SOS is running. The flashlight shines at whichever is brighter, the SOS flash or your press, so pressing the pad can only add light. Tap "SOS" again to stop.
 - Presets: record your own flash patterns and play them back on a loop. Tap the record button in the top-right corner, play a pattern on the pad, and tap it again to stop. Recording starts at your first press, and the time between your last release and the stop tap becomes the pause before the pattern repeats. Each recording, brightness changes included, is saved as a numbered button next to "SOS". Tap a preset to play it and tap it again to stop. Only one preset (SOS included) plays at a time. Long-press a preset and then tap the cross to delete it. You can keep up to 4 presets, and a recording stops on its own after a minute.
 
 ## Requirements
