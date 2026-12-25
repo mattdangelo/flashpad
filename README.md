@@ -10,7 +10,7 @@ A simple, minimal flashlight app written in Kotlin
 
 ## About
 
-Flashpad turns your phone's camera flash into a flashlight you control with one finger. Almost the whole screen is a pad: press anywhere on it to turn the flashlight on, and the higher you press, the brighter it shines. Slide your finger up or down to change the brightness, and let go to turn it off. Along the top of the pad are an SOS button and your presets: flash patterns you record on the pad and play back on a loop.
+Flashpad turns your phone's camera flash into a flashlight you control with one finger. The whole screen is a pad. Press anywhere on it to turn the flashlight on, and the higher you press, the brighter it shines. Slide your finger up or down to change the brightness, and let go to turn it off. Along the top of the pad are an SOS button and your presets, which are flash patterns you record on the pad and play back on a loop.
 
 ## Features
 
