@@ -25,6 +25,10 @@ internal val SOS_PATTERN = listOf(
     1, 1, 1, 1, 1, 7
 ).map { it * SOS_UNIT }
 
+// Each SOS flash fades in and out over a few short steps, taken from the start of each step of the pattern
+internal const val SOS_RAMP_STEPS = 4
+internal const val SOS_RAMP_STEP_DURATION = 10L
+
 // As many recorded presets as fit in the hotbar next to SOS on a narrow phone
 const val MAX_PRESETS = 4
 
@@ -40,6 +44,8 @@ sealed interface PresetSlot {
 data class FlashpadUiState(
     // The brightness the flashlight is set to, from 0 (off) to 1 (maximum)
     val brightness: Float = 0F,
+    // The brightness the flashlight is heading to, the same as brightness except while an SOS flash fades in or out
+    val targetBrightness: Float = 0F,
     val presets: List<Preset> = emptyList(),
     val playing: PresetSlot? = null,
     val recording: Boolean = false
@@ -70,6 +76,8 @@ class FlashpadViewModel(
 
     // Brightness of the playing preset's current step, 0 while nothing is playing
     private var playbackBrightness = 0F
+    // The brightness the playing preset's current step is heading to, while it fades in or out
+    private var playbackTarget = 0F
     private var playbackJob: Job? = null
     private var playing: PresetSlot? = null
 
@@ -134,12 +142,21 @@ class FlashpadViewModel(
 
     private fun play(slot: PresetSlot, preset: Preset) {
         playing = slot
+        // Only SOS fades: recorded presets play back the presses just as the user made them
+        val rampSteps = if (slot == PresetSlot.Sos) SOS_RAMP_STEPS else 0
         playbackJob = viewModelScope.launch {
             while (true) {
                 for (step in preset.steps) {
+                    val start = playbackBrightness
+                    playbackTarget = step.brightness
+                    for (i in 1..rampSteps) {
+                        playbackBrightness = start + (step.brightness - start) * i / rampSteps
+                        updateFlashlight()
+                        delay(SOS_RAMP_STEP_DURATION)
+                    }
                     playbackBrightness = step.brightness
                     updateFlashlight()
-                    delay(step.durationMs)
+                    delay(step.durationMs - rampSteps * SOS_RAMP_STEP_DURATION)
                 }
             }
         }
@@ -152,6 +169,7 @@ class FlashpadViewModel(
         playbackJob = null
         playing = null
         playbackBrightness = 0F
+        playbackTarget = 0F
         // Hand the flashlight back to the pad
         updateFlashlight()
     }
@@ -189,7 +207,14 @@ class FlashpadViewModel(
         // plays: it shows through the gaps, and a dim step of a preset never overrides a brighter press
         val brightness = maxOf(playbackBrightness, padBrightness)
         flashlightManager.setFlashlightBrightness(brightness)
-        _uiState.update { it.copy(brightness = brightness, playing = playing, recording = recorder != null) }
+        _uiState.update {
+            it.copy(
+                brightness = brightness,
+                targetBrightness = maxOf(playbackTarget, padBrightness),
+                playing = playing,
+                recording = recorder != null
+            )
+        }
     }
 
     companion object {

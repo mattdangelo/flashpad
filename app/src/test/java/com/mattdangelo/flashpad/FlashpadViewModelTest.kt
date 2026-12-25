@@ -38,6 +38,7 @@ private class FakePresetStore : PresetStore {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FlashpadViewModelTest {
+    private val rampDuration = SOS_RAMP_STEPS * SOS_RAMP_STEP_DURATION
     private val dispatcher = StandardTestDispatcher()
     private val flashlightManager = mock<FlashlightManager> {
         on { hasFlashlight } doReturn true
@@ -71,6 +72,7 @@ class FlashpadViewModelTest {
 
         verify(flashlightManager).setFlashlightBrightness(0.7F)
         assertEquals(0.7F, viewModel.uiState.value.brightness)
+        assertEquals(0.7F, viewModel.uiState.value.targetBrightness)
     }
 
     @Test
@@ -79,15 +81,41 @@ class FlashpadViewModelTest {
         viewModel.togglePreset(PresetSlot.Sos)
         runCurrent()
         assertEquals(PresetSlot.Sos, viewModel.uiState.value.playing)
+
+        // The first flash fades in to the default brightness
+        advanceTimeBy(rampDuration)
         assertEquals(0.4F, viewModel.uiState.value.brightness)
 
-        // First flash ends, then the gap before the next one
-        advanceTimeBy(SOS_PATTERN[0] + 1)
+        // First flash ends and fades back to the pad for the gap before the next one
+        advanceTimeBy(SOS_PATTERN[0])
         assertEquals(0.2F, viewModel.uiState.value.brightness)
 
         viewModel.togglePreset(PresetSlot.Sos)
         assertNull(viewModel.uiState.value.playing)
         assertEquals(0.2F, viewModel.uiState.value.brightness)
+    }
+
+    @Test
+    fun `SOS flashes fade in and out without changing the pattern timing`() = runViewModelTest {
+        viewModel.togglePreset(PresetSlot.Sos)
+        runCurrent()
+
+        // Partway through the fade in, the flashlight and the pad are between off and the default brightness
+        val fadingIn = viewModel.uiState.value.brightness
+        assertTrue(fadingIn > 0F && fadingIn < 0.4F)
+        verify(flashlightManager).setFlashlightBrightness(fadingIn)
+        // while the target is already the full flash
+        assertEquals(0.4F, viewModel.uiState.value.targetBrightness)
+
+        // The fade out starts when the first flash's time is up
+        advanceTimeBy(SOS_PATTERN[0])
+        runCurrent()
+        val fadingOut = viewModel.uiState.value.brightness
+        assertTrue(fadingOut > 0F && fadingOut < 0.4F)
+        assertEquals(0F, viewModel.uiState.value.targetBrightness)
+
+        advanceTimeBy(rampDuration)
+        assertEquals(0F, viewModel.uiState.value.brightness)
     }
 
     @Test
