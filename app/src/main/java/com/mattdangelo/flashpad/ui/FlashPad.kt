@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,25 +23,31 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.mattdangelo.flashpad.PresetSlot
 import com.mattdangelo.flashpad.R
 import com.mattdangelo.flashpad.ui.theme.FlashpadTheme
 
 internal val PAD_MARGIN = 22.dp
 private val PAD_MIN_CORNER_RADIUS = 10.dp
 
+// The radius of each of the pad's corners
+private data class PadCorners(val topLeft: Dp, val topRight: Dp, val bottomRight: Dp, val bottomLeft: Dp) {
+    val shape: Shape
+        get() = AbsoluteRoundedCornerShape(topLeft, topRight, bottomRight, bottomLeft)
+}
+
 // Rounds the pad's corners to follow the display's rounded corners, inset by the pad margin
 @Composable
-private fun rememberPadShape(): Shape {
+private fun rememberPadCorners(): PadCorners {
     val view = LocalView.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -57,7 +61,7 @@ private fun rememberPadShape(): Shape {
             return (displayRadius - PAD_MARGIN).coerceAtLeast(PAD_MIN_CORNER_RADIUS)
         }
 
-        AbsoluteRoundedCornerShape(
+        PadCorners(
             topLeft = cornerRadius(RoundedCorner.POSITION_TOP_LEFT),
             topRight = cornerRadius(RoundedCorner.POSITION_TOP_RIGHT),
             bottomRight = cornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT),
@@ -69,19 +73,26 @@ private fun rememberPadShape(): Shape {
 @Composable
 fun FlashPad(
     brightness: Float,
-    sosActive: Boolean,
+    presetCount: Int,
+    playing: PresetSlot?,
+    recording: Boolean,
+    canRecord: Boolean,
     onPadBrightnessChange: (Float) -> Unit,
-    onSosToggle: () -> Unit
+    onPresetToggle: (PresetSlot) -> Unit,
+    onPresetDelete: (Int) -> Unit,
+    onRecordToggle: () -> Unit
 ) {
     val currentOnPadBrightnessChange by rememberUpdatedState(onPadBrightnessChange)
     val padDescription = stringResource(R.string.pad_description)
+    val padCorners = rememberPadCorners()
+    val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
 
     Box(modifier = Modifier
         .fillMaxSize()
         .statusBarsPadding()
         // The status bar area already leaves a gap above the pad, so it needs no margin at the top
         .padding(start = PAD_MARGIN, end = PAD_MARGIN, bottom = PAD_MARGIN)
-        .clip(rememberPadShape())
+        .clip(padCorners.shape)
     ) {
         val padColor = lerp(Color.DarkGray, Color.LightGray, brightness)
 
@@ -111,22 +122,18 @@ fun FlashPad(
         ) {
             SunIcon(brightness = brightness, padColor = padColor)
         }
-        Text(
-            text = stringResource(R.string.sos),
-            color = if (sosActive) Color.White else Color.LightGray,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                // A switch, so screen readers announce it as one along with whether it's on
-                .toggleable(
-                    value = sosActive,
-                    interactionSource = null,
-                    indication = null,
-                    role = Role.Switch,
-                    onValueChange = { onSosToggle() }
-                )
-                .padding(start = 24.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
+        Hotbar(
+            presetCount = presetCount,
+            playing = playing,
+            recording = recording,
+            canRecord = canRecord,
+            onPresetToggle = onPresetToggle,
+            onPresetDelete = onPresetDelete,
+            onRecordToggle = onRecordToggle,
+            // The hotbar starts on the right in right-to-left languages
+            startCornerRadius = if (leftToRight) padCorners.topLeft else padCorners.topRight,
+            endCornerRadius = if (leftToRight) padCorners.topRight else padCorners.topLeft,
+            modifier = Modifier.align(Alignment.TopStart)
         )
     }
 }
@@ -135,6 +142,16 @@ fun FlashPad(
 @Composable
 private fun FlashPadPreview() {
     FlashpadTheme {
-        FlashPad(brightness = 0.5F, sosActive = false, onPadBrightnessChange = {}, onSosToggle = {})
+        FlashPad(
+            brightness = 0.5F,
+            presetCount = 2,
+            playing = null,
+            recording = false,
+            canRecord = true,
+            onPadBrightnessChange = {},
+            onPresetToggle = {},
+            onPresetDelete = {},
+            onRecordToggle = {}
+        )
     }
 }
