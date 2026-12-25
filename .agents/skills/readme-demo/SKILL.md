@@ -1,13 +1,14 @@
 ---
 name: readme-demo
-description: Re-record the README demo gifs (repo/demo.gif and repo/presets.gif) on a connected Android device, in the phone outline with the glow that follows the flashlight. Use when the UI changes and the README gifs are out of date, or when asked to make a new demo gif.
+description: Re-record the README demo gif (repo/demo.gif) on a connected Android device, in the phone outline with the glow that follows the flashlight. Use when the UI changes and the README gif is out of date, or when asked to make a new demo gif.
 ---
 
-# README demo gifs
+# README demo gif
 
-`repo/demo.gif` (drag the pad up and down, then SOS) and `repo/presets.gif` (record a preset, play it, stop it) are
-screen recordings composited into a phone outline on a dark background. The glow around the phone and the halo follow
-the pad's brightness. Both are 400x720 at 25 fps and sit side by side at the top of the README.
+`repo/demo.gif` is two screen recordings, one after the other, composited into a phone outline on a dark background:
+dragging the pad up and down then SOS, and then recording a preset, playing it, stopping it and deleting it. The glow
+around the phone and the halo follow the pad's brightness. It's 400x720 at 25 fps, at the top of the README. Both
+recordings start and end with only SOS in the hotbar, so the gif loops without a jump.
 
 Everything is done by `scripts/demo.py` (Python 3 with numpy and Pillow; ffmpeg, ffprobe and adb). It finds adb on the
 `PATH`, or in `$ADB`, or falls back to `F:\Android\SDK\platform-tools\adb.exe`.
@@ -23,9 +24,9 @@ Everything is done by `scripts/demo.py` (Python 3 with numpy and Pillow; ffmpeg,
    frame stays identical from one version to the next. Run it before building `demo.gif` over itself.
 4. `python scripts/demo.py record demo`, then `python scripts/demo.py record presets`. Each records the device with
    `screenrecord` while driving it with `input`. The status bar is switched to demo mode for the recording (and back
-   after). The presets recording deletes the preset it made afterwards: check the hotbar shows only SOS again.
-5. `python scripts/demo.py build demo` and `python scripts/demo.py build presets` write the gifs into `repo/`.
-6. Look at a few frames of each before committing, e.g. with Pillow: `im.seek(i); im.convert('RGB').save(...)`.
+   after). The presets recording ends by deleting the preset it made: check the hotbar shows only SOS again.
+5. `python scripts/demo.py build` writes `repo/demo.gif`.
+6. Look at a few frames of it before committing, e.g. with Pillow: `im.seek(i); im.convert('RGB').save(...)`.
 
 Work files (recordings, frames, the fitted model) go to `%TEMP%/flashpad-demo` unless you pass `--work`.
 
@@ -41,11 +42,11 @@ Work files (recordings, frames, the fitted model) go to `%TEMP%/flashpad-demo` u
   the frame where the tap takes effect.
 - The status bar strip comes from the first frame of the old gif (a clean 12:00, wifi and battery), so notification
   icons on the device don't matter.
-- The presets gif shows two loops of the preset. It cuts from the pause before the third loop to just after the real
+- The presets part shows two loops of the preset. It cuts from the pause before the third loop to just after the real
   stop tap. Every loop looks the same, so the cut doesn't show.
-- The gifs use one palette and no dithering: the frames are almost entirely grey, so 256 colours hold them exactly.
+- The gif uses one palette and no dithering: the frames are almost entirely grey, so 256 colours hold them exactly.
 
-## Changing the gifs
+## Changing the gif
 
 The timelines are in `build_demo` (frame numbers of the holds and drags, and when SOS starts) and `build_presets`
 (the number of loops, the tail). The scripted input is in `demo_script` and `presets_script`. The preset presses are in

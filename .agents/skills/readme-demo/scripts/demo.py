@@ -4,8 +4,7 @@ glow follows the flashlight's brightness.
     python demo.py fit             # fit the phone outline and glow from the current repo/demo.gif
     python demo.py record demo     # record the pad drag and SOS on the connected device
     python demo.py record presets  # record making and playing a preset
-    python demo.py build demo      # compose repo/demo.gif from the demo recording
-    python demo.py build presets   # compose repo/presets.gif from the presets recording
+    python demo.py build           # compose both recordings, one after the other, into repo/demo.gif
 
 Work files go in --work (default: a flashpad-demo folder in the system temp folder). See ../SKILL.md.
 """
@@ -116,7 +115,10 @@ def presets_script():
     for k, (y, hold) in enumerate(PRESET_TAPS):
         s.append(f'input motionevent DOWN {x} {y}; sleep {hold}; input motionevent UP {x} {y}')
         s.append('sleep 0.3' if k < len(PRESET_TAPS) - 1 else 'sleep 0.7')
-    s += [f'input tap {rx} {ry}', 'sleep 1.2', f'input tap {px} {py}', 'sleep 10', f'input tap {px} {py}', 'sleep 2']
+    s += [f'input tap {rx} {ry}', 'sleep 1.2', f'input tap {px} {py}', 'sleep 10', f'input tap {px} {py}', 'sleep 1.2',
+          # Delete it, so the gif ends as it starts, with only SOS in the hotbar: press and hold, then tap the cross
+          f'input motionevent DOWN {px} {py}; sleep 1.0; input motionevent UP {px} {py}', 'sleep 0.6',
+          f'input tap {px} {py}', 'sleep 2']
     return s
 
 
@@ -153,10 +155,7 @@ def record(work, name):
         demo_mode(False)
     extract(work, name)
     if name == 'presets':
-        # Delete the recorded preset: press and hold it, then tap the cross
-        px, py = map(int, PRESET1_XY)
-        adb('shell', f'input motionevent DOWN {px} {py}; sleep 1.0; input motionevent UP {px} {py}; sleep 0.4; input tap {px} {py}')
-        print('Deleted the recorded preset from the device: check the hotbar shows only SOS')
+        print('The recording ends by deleting its preset: check the hotbar on the device shows only SOS')
 
 
 def extract(work, name):
@@ -185,11 +184,15 @@ class Capture:
             rows.append((brightness_of_gray(a[PROBE[1], PROBE[0], 0]),
                          a[ry, rx, 0] - a[ry, rx, 1] > 40,       # record button red: recording
                          a[205:240, 95:165, 0].max() > 250,      # SOS label white: SOS playing
-                         a[195:250, 180:840, 0].max() >= 250))   # a preset label white: preset playing
+                         a[195:250, 180:840, 0].max() >= 250,    # a preset label white: preset playing
+                         a[195:250, 180:300, 0].max() >= 150,    # preset 1's label, or its cross, is showing
+                         ((a[195:250, 180:300, 0] > 200) & (a[195:250, 180:300, 1] < 120)).any()))  # the red cross
         self.b = np.array([r[0] for r in rows])
         self.recording = np.array([r[1] for r in rows])
         self.sos = np.array([r[2] for r in rows])
         self.playing = np.array([r[3] for r in rows])
+        self.has_preset = np.array([r[4] for r in rows])
+        self.cross = np.array([r[5] for r in rows])
 
     def at(self, t):
         """The frame on screen at time t"""
@@ -236,7 +239,7 @@ def render(work, path, b, dot=None):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def encode(work, frames, name):
+def encode(work, frames, name='demo'):
     d = os.path.join(work, f'{name}-out')
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     for i, f in enumerate(frames):
@@ -273,8 +276,9 @@ def build_demo(work):
     # (first frame, end frame, start row, end row): hold where they're equal, else an eased drag
     drag = [(20, 36, DEMO_Y_START, DEMO_Y_START), (36, 88, DEMO_Y_START, DEMO_Y_TOP), (88, 120, DEMO_Y_TOP, DEMO_Y_TOP),
             (120, 152, DEMO_Y_TOP, SUN_Y), (152, 164, SUN_Y, SUN_Y)]
-    F_SOS, TOTAL = 189, 397
+    F_SOS = 189
     n_sos = int(round((cap.pts[i_sos_off] - cap.pts[i_sos_on]) / DT))
+    TOTAL = F_SOS + n_sos + 25  # 1 s after SOS stops, then the presets recording starts
     frames, dots = [], {}
     tap_dots(dots, F_SOS, SOS_XY); tap_dots(dots, F_SOS + n_sos, SOS_XY)
     for i in range(TOTAL):
@@ -289,10 +293,10 @@ def build_demo(work):
         if F_SOS <= i < F_SOS + n_sos:
             idx = cap.at(cap.pts[i_sos_on] + (i - F_SOS) * DT)
         frames.append(render(work, cap.files[idx], cap.b[idx], dot))
-    encode(work, frames, 'demo')
+    return frames
 
 
-def build_presets(work, loops=2, tail=1.6):
+def build_presets(work, loops=2, tail=1.2):
     cap = Capture(work, 'presets')
     i_rec_on = first(cap.recording); i_rec_off = first(~cap.recording, i_rec_on)
     i_play_on = first(cap.playing, i_rec_off); i_play_off = first(~cap.playing, i_play_on)
@@ -304,13 +308,21 @@ def build_presets(work, loops=2, tail=1.6):
     t_cut = loop_starts[loops] - 0.35
     t_after = cap.pts[i_play_off] + 0.02
     n_main = int(round((t_cut - t_start) / DT))
-    n_tail = max(int(round((cap.pts[-1] - t_after) / DT)), int(tail / DT))
+    # End `tail` seconds after the preset is deleted (screenrecord writes no frames once the screen stops changing)
+    i_gone = first(~cap.has_preset, first(cap.cross, i_play_off))
+    n_tail = int(round((cap.pts[i_gone] - t_after + tail) / DT))
     idxs = [cap.at(t_start + k * DT) for k in range(n_main)] + [cap.at(t_after + k * DT) for k in range(n_tail)]
 
     dots = {}
     for event, xy in ((i_rec_on, RECORD_XY), (i_rec_off, RECORD_XY), (i_play_on, PRESET1_XY)):
         tap_dots(dots, next(k for k, c in enumerate(idxs) if c >= event), xy)
     tap_dots(dots, n_main, PRESET1_XY)
+    # Deleting: the cross shows partway through the press and hold, then a tap on the cross removes the preset
+    i_cross = first(cap.cross, i_play_off)
+    k_cross = next(k for k, c in enumerate(idxs) if c >= i_cross)
+    for j in range(k_cross - int(round(0.45 / DT)), k_cross + int(round(0.5 / DT))):
+        dots[j] = PRESET1_XY
+    tap_dots(dots, next(k for k, c in enumerate(idxs) if c >= i_gone), PRESET1_XY)
     tap_rows = np.array([y for y, _ in PRESET_TAPS])
     frames = []
     for k, idx in enumerate(idxs):
@@ -320,7 +332,7 @@ def build_presets(work, loops=2, tail=1.6):
             y = PAD_BOT - cap.b[idx] * (PAD_BOT - PAD_TOP)
             dot = (PAD_X, float(tap_rows[np.argmin(np.abs(tap_rows - y))]))
         frames.append(render(work, cap.files[idx], cap.b[idx], dot))
-    encode(work, frames, 'presets')
+    return frames
 
 
 def layout():
@@ -339,7 +351,7 @@ def main():
     p.add_argument('--work', default=os.path.join(tempfile.gettempdir(), 'flashpad-demo'))
     a = p.parse_args()
     os.makedirs(a.work, exist_ok=True)
-    if a.command in ('record', 'build', 'extract') and not a.gif:
+    if a.command in ('record', 'extract') and not a.gif:
         p.error('say which gif: demo or presets')
     if a.command == 'fit':
         fit(a.work)
@@ -349,10 +361,8 @@ def main():
         record(a.work, a.gif)
     elif a.command == 'extract':
         extract(a.work, a.gif)
-    elif a.gif == 'demo':
-        build_demo(a.work)
     else:
-        build_presets(a.work)
+        encode(a.work, build_demo(a.work) + build_presets(a.work))
 
 
 if __name__ == '__main__':
