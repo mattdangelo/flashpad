@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mattdangelo.flashpad.PresetSlot
@@ -88,6 +92,7 @@ fun FlashPad(
     val padDescription = stringResource(R.string.pad_description)
     val padCorners = rememberPadCorners()
     val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val statusBars = WindowInsets.statusBars
 
     Box(modifier = Modifier
         .fillMaxSize()
@@ -122,7 +127,11 @@ fun FlashPad(
                 }
             }
         ) {
-            SunIcon(brightness = targetBrightness, padColor = padColor)
+            // The pad starts below the status bar but ends a margin above the bottom, so its middle is below the
+            // window's. Raise the sun to the window's middle, where the splash screen draws it, so it doesn't jump.
+            SunIcon(brightness = targetBrightness, padColor = padColor, modifier = Modifier.offset {
+                IntOffset(0, (PAD_MARGIN.roundToPx() - statusBars.getTop(this)) / 2)
+            })
         }
         Hotbar(
             presetCount = presetCount,

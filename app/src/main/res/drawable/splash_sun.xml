@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash screen icon: the pad's sun (SunIcon.kt) with nothing lit, at the same size, so it lines up with the pad
+     as the app opens. The splash screen draws its icon at 288dp, in dp units here, and shows only its middle 192dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+  <!-- The circle: radius 36dp -->
+  <path
+      android:pathData="M144,108a36,36 0,1 1,0 72a36,36 0,1 1,0 -72z"
+      android:strokeColor="@color/sun_unlit"
+      android:strokeWidth="6.5"
+      android:fillColor="#00000000"/>
+  <!-- The rays: 54dp to 81dp from the middle, every 45 degrees -->
+  <path
+      android:pathData="M144,90L144,63M198,144L225,144M144,198L144,225M90,144L63,144M182.184,105.816L201.276,86.724M182.184,182.184L201.276,201.276M105.816,182.184L86.724,201.276M105.816,105.816L86.724,86.724"
+      android:strokeColor="@color/sun_unlit"
+      android:strokeWidth="6.5"
+      android:strokeLineCap="round"
+      android:fillColor="#00000000"/>
+</vector>

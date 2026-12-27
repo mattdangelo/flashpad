@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Flashpad" parent="android:Theme.Material.NoActionBar"/>
+    <style name="Theme.Flashpad" parent="android:Theme.Material.NoActionBar">
+        <!-- The splash screen shows the pad's sun, where the pad will draw it (see FlashPad.kt) -->
+        <item name="android:windowSplashScreenBackground">@color/pad_off</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_sun</item>
+    </style>
 </resources>

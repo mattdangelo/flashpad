@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The splash screen's colors, matching the pad with the flashlight off (FlashPad.kt and SunIcon.kt) -->
+    <!-- Color.DarkGray -->
+    <color name="pad_off">#444444</color>
+    <!-- lerp(Color.DarkGray, Color.Black, 0.15F), which Compose blends in the Oklab color space -->
+    <color name="sun_unlit">#353535</color>
+</resources>
